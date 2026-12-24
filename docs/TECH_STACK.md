@@ -12,7 +12,7 @@
 | Persistence | SQLAlchemy, Alembic, psycopg | Typed models, versioned schema and PostgreSQL access |
 | Web | React, TypeScript, Vite | SPA with a separate API |
 | UI | Tailwind CSS, shadcn/ui, React Router | Consistent components and navigation |
-| Tooling | uv, pnpm, pytest, Ruff, ESLint | Reproducible dependencies and checks |
+| Tooling | uv, npm, pytest, Ruff, ESLint | Reproducible dependencies and checks |
 | Authentication | FastAPI, PyJWT, Argon2 | Short-lived bearer tokens and password hashing |
 | Local database | Docker, pgvector image, pgAdmin | Run and inspect PostgreSQL locally |
 

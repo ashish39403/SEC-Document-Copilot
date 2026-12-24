@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     openai_embedding_dimensions: int = 1536
     openai_chat_model: str = "gpt-4o-mini"
     openai_grounding_model: str = "gpt-4.1-mini"
-    openai_agent_request_limit: int = 20
+    openai_agent_request_limit: int = Field(default=8, ge=1, le=20)
+    openai_agent_tool_calls_limit: int = Field(default=6, ge=1, le=12)
     openai_agent_temperature: float = 0.0
 
     langfuse_public_key: str | None = None

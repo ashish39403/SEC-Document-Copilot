@@ -29,6 +29,10 @@ tracebacks. Application log messages do not intentionally include the analyst's
 question or answer text. When debugging a slow response, compare `rag tool`
 durations with `chat agent completed/failed` and `chat grounding validation`
 events. A failed second attempt may follow a citation-validation retry.
+Agent runs are capped at 8 model requests and 6 tool calls by default. These
+limits are configurable through `OPENAI_AGENT_REQUEST_LIMIT` and
+`OPENAI_AGENT_TOOL_CALLS_LIMIT`; exceeding a cap returns an actionable retry
+message and is logged with the thread ID and elapsed time.
 
 Langfuse tracing is enabled when both `LANGFUSE_PUBLIC_KEY` and
 `LANGFUSE_SECRET_KEY` are set in `backend/.env`. PydanticAI model/tool spans and

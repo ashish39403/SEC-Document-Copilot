@@ -53,12 +53,16 @@ def run_document_agent(query: str, deps: DocumentAgentDeps) -> GroundedAnswer:
         deps,
         model=settings.openai_chat_model,
         request_limit=settings.openai_agent_request_limit,
+        tool_calls_limit=settings.openai_agent_tool_calls_limit,
     )
     if langfuse is None:
         result = get_document_agent().run_sync(
             query,
             deps=deps,
-            usage_limits=UsageLimits(request_limit=settings.openai_agent_request_limit),
+            usage_limits=UsageLimits(
+                request_limit=settings.openai_agent_request_limit,
+                tool_calls_limit=settings.openai_agent_tool_calls_limit,
+            ),
         )
     else:
         with langfuse.start_as_current_observation(
@@ -67,6 +71,7 @@ def run_document_agent(query: str, deps: DocumentAgentDeps) -> GroundedAnswer:
             metadata={
                 "model": settings.openai_chat_model,
                 "request_limit": settings.openai_agent_request_limit,
+                "tool_calls_limit": settings.openai_agent_tool_calls_limit,
             },
         ):
             with propagate_attributes(
@@ -78,7 +83,8 @@ def run_document_agent(query: str, deps: DocumentAgentDeps) -> GroundedAnswer:
                     query,
                     deps=deps,
                     usage_limits=UsageLimits(
-                        request_limit=settings.openai_agent_request_limit
+                        request_limit=settings.openai_agent_request_limit,
+                        tool_calls_limit=settings.openai_agent_tool_calls_limit,
                     ),
                 )
     usage = result.usage

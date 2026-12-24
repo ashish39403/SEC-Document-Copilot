@@ -17,15 +17,23 @@ def emit_tool_start(deps: DocumentAgentDeps, name: str, detail: str) -> None:
     deps.emit_status(stage, message)
 
 
-def emit_agent_start(deps: DocumentAgentDeps, *, model: str, request_limit: int) -> None:
+def emit_agent_start(
+    deps: DocumentAgentDeps,
+    *,
+    model: str,
+    request_limit: int,
+    tool_calls_limit: int,
+) -> None:
     report_progress(
-        f"agent run start model={model} request_limit={request_limit}"
+        f"agent run start model={model} request_limit={request_limit} "
+        f"tool_calls_limit={tool_calls_limit}"
     )
     logger.info(
-        "rag agent started thread_id=%s model=%s request_limit=%d",
+        "rag agent started thread_id=%s model=%s request_limit=%d tool_calls_limit=%d",
         deps.thread_id,
         model,
         request_limit,
+        tool_calls_limit,
     )
     deps.emit_status("analyzing", "Analyzing your question…")
 

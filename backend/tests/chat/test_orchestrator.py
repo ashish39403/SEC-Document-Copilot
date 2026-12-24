@@ -5,6 +5,7 @@ from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic_ai.exceptions import UsageLimitExceeded
 
 from app.assistant.outputs import Citation, GroundedAnswer
 from app.auth.dependencies import CurrentUser
@@ -204,3 +205,25 @@ async def test_run_turn_logs_agent_exception_without_query_text(caplog) -> None:
     assert "chat agent failed" in caplog.text
     assert "provider timeout" in caplog.text
     assert "private question" not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_run_turn_returns_actionable_error_on_usage_limit() -> None:
+    user_message = UIMessage(role="user", parts=[TextPart(text="Question")])
+
+    def exceed_limit(query: str, deps) -> GroundedAnswer:
+        raise UsageLimitExceeded("request limit reached")
+
+    with patch("app.chat.orchestrator.run_document_agent", exceed_limit):
+        events = [
+            event
+            async for event in run_turn(
+                thread_id=uuid.uuid4(),
+                user=CurrentUser(id=uuid.uuid4(), email="a@example.com"),
+                user_message=user_message,
+                retriever=MagicMock(),
+            )
+        ]
+
+    assert any("too many search steps" in event for event in events)
+    assert any('"type":"error"' in event for event in events)

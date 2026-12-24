@@ -8,6 +8,8 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 
+from pydantic_ai.exceptions import UsageLimitExceeded
+
 from app.assistant.agent import run_document_agent
 from app.assistant.deps import DocumentAgentDeps, TurnRegistry
 from app.assistant.outputs import GroundedAnswer
@@ -18,6 +20,7 @@ from app.chat.streaming import (
     stream_error,
     stream_status,
 )
+from app.config import settings
 from app.grounding.validator import (
     GroundingValidator,
     prune_unreferenced_citations,
@@ -106,6 +109,20 @@ async def run_turn(
 
         try:
             grounded = await agent_task
+        except UsageLimitExceeded:
+            logger.warning(
+                "chat agent usage limit reached thread_id=%s attempt=%d request_limit=%d tool_calls_limit=%d elapsed_seconds=%.2f",
+                thread_id,
+                attempt,
+                settings.openai_agent_request_limit,
+                settings.openai_agent_tool_calls_limit,
+                time.perf_counter() - agent_started_at,
+            )
+            async for event in stream_error(
+                "This question needed too many search steps. Please narrow the company or filing period and try again."
+            ):
+                yield event
+            return
         except Exception:
             logger.exception(
                 "chat agent failed thread_id=%s attempt=%d elapsed_seconds=%.2f",

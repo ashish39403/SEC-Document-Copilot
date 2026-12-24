@@ -44,7 +44,7 @@ export function SignUp() {
   return (
     <AuthLayout
       title="Create account"
-      description="Sign up with your work email to use Document Copilot."
+      description="Create an account to save your private filing research conversations."
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2.5">
@@ -56,7 +56,7 @@ export function SignUp() {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@driftwood.com"
+            placeholder="you@example.com"
             className="h-11 rounded-lg bg-background px-3.5 placeholder:text-muted-foreground"
           />
         </div>
@@ -68,10 +68,12 @@ export function SignUp() {
             type="password"
             autoComplete="new-password"
             required
+            minLength={12}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="h-11 rounded-lg bg-background px-3.5"
           />
+          <p className="text-xs text-muted-foreground">Use at least 12 characters.</p>
         </div>
 
         <div className="space-y-2.5">

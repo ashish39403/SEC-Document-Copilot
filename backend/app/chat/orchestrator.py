@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
 
@@ -23,6 +25,8 @@ from app.grounding.validator import (
 )
 from app.retrieval.retriever import DocumentRetriever
 from app.schemas.chat import UIMessage
+
+logger = logging.getLogger(__name__)
 
 MAX_VALIDATION_ATTEMPTS = 2
 INSUFFICIENT_EVIDENCE_ANSWER = (
@@ -94,6 +98,12 @@ async def run_turn(
                 "directly supported by those passages, or return insufficient_evidence "
                 "with no citations."
             )
+        agent_started_at = time.perf_counter()
+        logger.info(
+            "chat agent started thread_id=%s attempt=%d",
+            thread_id,
+            attempt,
+        )
         agent_task = asyncio.create_task(
             asyncio.to_thread(run_document_agent, agent_query, deps)
         )
@@ -104,11 +114,23 @@ async def run_turn(
         try:
             grounded = await agent_task
         except Exception:
+            logger.exception(
+                "chat agent failed thread_id=%s attempt=%d elapsed_seconds=%.2f",
+                thread_id,
+                attempt,
+                time.perf_counter() - agent_started_at,
+            )
             async for event in stream_error(
                 "The assistant could not complete this request. Please retry."
             ):
                 yield event
             return
+        logger.info(
+            "chat agent completed thread_id=%s attempt=%d elapsed_seconds=%.2f",
+            thread_id,
+            attempt,
+            time.perf_counter() - agent_started_at,
+        )
 
         if grounded.insufficient_evidence:
             grounded = grounded.model_copy(
@@ -119,7 +141,15 @@ async def run_turn(
             yield event
 
         grounded = prune_unreferenced_citations(grounded)
+        validation_started_at = time.perf_counter()
         validation = await GroundingValidator().validate(grounded, registry)
+        logger.info(
+            "chat grounding validation completed thread_id=%s attempt=%d ok=%s elapsed_seconds=%.2f",
+            thread_id,
+            attempt,
+            validation.ok,
+            time.perf_counter() - validation_started_at,
+        )
         if validation.ok or attempt == MAX_VALIDATION_ATTEMPTS:
             break
 

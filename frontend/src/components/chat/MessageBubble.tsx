@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { UIMessage } from 'ai'
 import { BookOpenText, LoaderCircle, ShieldCheck } from 'lucide-react'
 
@@ -13,7 +14,7 @@ type MessageBubbleProps = {
   isStreaming?: boolean
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   selectedCitationIndex,
   onSelectCitation,
@@ -62,4 +63,4 @@ export function MessageBubble({
       </div>
     </div>
   )
-}
+})

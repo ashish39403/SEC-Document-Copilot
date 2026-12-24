@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils"
-import React, { useEffect, useState } from "react"
+import React from "react"
 
 export type CodeBlockProps = {
   children?: React.ReactNode
@@ -24,57 +24,22 @@ function CodeBlock({ children, className, ...props }: CodeBlockProps) {
 export type CodeBlockCodeProps = {
   code: string
   language?: string
-  theme?: string
   className?: string
 } & React.HTMLProps<HTMLDivElement>
 
 function CodeBlockCode({
   code,
-  language = "tsx",
-  theme = "github-light",
+  language = "text",
   className,
   ...props
 }: CodeBlockCodeProps) {
-  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(null)
-
-  useEffect(() => {
-    let active = true
-
-    async function highlight() {
-      if (!code) {
-        setHighlightedHtml("<pre><code></code></pre>")
-        return
-      }
-
-      try {
-        const { codeToHtml } = await import("shiki")
-        const html = await codeToHtml(code, { lang: language, theme })
-        if (active) setHighlightedHtml(html)
-      } catch {
-        if (active) setHighlightedHtml(null)
-      }
-    }
-    highlight()
-
-    return () => {
-      active = false
-    }
-  }, [code, language, theme])
-
   const classNames = cn(
     "w-full overflow-x-auto text-[13px] [&>pre]:px-4 [&>pre]:py-4",
     className
   )
 
-  // SSR fallback: render plain code if not hydrated yet
-  return highlightedHtml ? (
-    <div
-      className={classNames}
-      dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-      {...props}
-    />
-  ) : (
-    <div className={classNames} {...props}>
+  return (
+    <div className={classNames} data-language={language} {...props}>
       <pre>
         <code>{code}</code>
       </pre>

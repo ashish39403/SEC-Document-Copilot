@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 
-import { api } from '@/lib/api'
+import { api, getAccessToken } from '@/lib/api'
 
 export type { UIMessage }
 
@@ -17,6 +17,21 @@ type ThreadListResponse = {
 
 type MessageHistoryResponse = {
   messages: UIMessage[]
+}
+
+const inFlightReads = new Map<string, Promise<unknown>>()
+
+async function readOnce<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const token = await getAccessToken()
+  const requestKey = `${token ?? 'anonymous'}:${key}`
+  const current = inFlightReads.get(requestKey)
+  if (current) return current as Promise<T>
+
+  const pending = read().finally(() => {
+    if (inFlightReads.get(requestKey) === pending) inFlightReads.delete(requestKey)
+  })
+  inFlightReads.set(requestKey, pending)
+  return pending
 }
 
 export type CitationContextChunk = {
@@ -49,8 +64,10 @@ export type CitationContext = {
 }
 
 export async function listThreads(): Promise<ThreadSummary[]> {
-  const response = await api.get<ThreadListResponse>('/chat/threads')
-  return response.threads
+  return readOnce('threads', async () => {
+    const response = await api.get<ThreadListResponse>('/chat/threads')
+    return response.threads
+  })
 }
 
 export async function createThread(title?: string): Promise<ThreadSummary> {
@@ -62,10 +79,12 @@ export async function deleteThread(threadId: string): Promise<void> {
 }
 
 export async function getThreadMessages(threadId: string): Promise<UIMessage[]> {
-  const response = await api.get<MessageHistoryResponse>(
-    `/chat/threads/${threadId}/messages`,
-  )
-  return response.messages
+  return readOnce(`thread-messages:${threadId}`, async () => {
+    const response = await api.get<MessageHistoryResponse>(
+      `/chat/threads/${threadId}/messages`,
+    )
+    return response.messages
+  })
 }
 
 export async function getCitationContext(
@@ -73,7 +92,6 @@ export async function getCitationContext(
   radius = 1,
 ): Promise<CitationContext> {
   const params = new URLSearchParams({ radius: String(radius) })
-  return api.get<CitationContext>(
-    `/chat/citations/${encodeURIComponent(chunkId)}/context?${params.toString()}`,
-  )
+  const path = `/chat/citations/${encodeURIComponent(chunkId)}/context?${params.toString()}`
+  return readOnce(`citation-context:${chunkId}:${radius}`, () => api.get<CitationContext>(path))
 }

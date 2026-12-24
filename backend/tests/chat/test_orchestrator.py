@@ -1,3 +1,4 @@
+import logging
 import time
 import uuid
 from datetime import date
@@ -178,3 +179,28 @@ async def test_run_turn_retries_once_after_validation_failure() -> None:
     assert any('"stage":"retrying"' in event for event in events)
     assert any('"type":"text-delta"' in event for event in events)
     mock_persist.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_run_turn_logs_agent_exception_without_query_text(caplog) -> None:
+    user_message = UIMessage(role="user", parts=[TextPart(text="private question")])
+
+    def fail_run(query: str, deps) -> GroundedAnswer:
+        raise RuntimeError("provider timeout")
+
+    caplog.set_level(logging.ERROR, logger="app.chat.orchestrator")
+    with patch("app.chat.orchestrator.run_document_agent", fail_run):
+        events = [
+            event
+            async for event in run_turn(
+                thread_id=uuid.uuid4(),
+                user=CurrentUser(id=uuid.uuid4(), email="a@example.com"),
+                user_message=user_message,
+                retriever=MagicMock(),
+            )
+        ]
+
+    assert any('"type":"error"' in event for event in events)
+    assert "chat agent failed" in caplog.text
+    assert "provider timeout" in caplog.text
+    assert "private question" not in caplog.text

@@ -149,6 +149,10 @@ function ChatThreadLoader({
             <Link to="/login" className="text-sm font-medium underline underline-offset-4">
               Sign in again
             </Link>
+          ) : classified.kind === 'auth' ? (
+            <Link to="/chats" className="text-sm font-medium underline underline-offset-4">
+              Back to conversations
+            </Link>
           ) : (
             <button
               type="button"

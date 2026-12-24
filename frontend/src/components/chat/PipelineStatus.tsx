@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { BookOpenText, Check, CircleDot, LoaderCircle, Search, ShieldCheck } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -23,10 +24,20 @@ function activeStep(stage: PipelineStatusState['stage'] | undefined): number {
 }
 
 export function PipelineStatus({ isSubmitted, pipelineStatus }: PipelineStatusProps) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const currentStep = activeStep(pipelineStatus?.stage)
   const message = isSubmitted && !pipelineStatus
     ? 'Getting your research started…'
     : (pipelineStatus?.message ?? 'Searching filing sources…')
+
+  useEffect(() => {
+    const startedAt = Date.now()
+    const intervalId = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000))
+    }, 1000)
+
+    return () => window.clearInterval(intervalId)
+  }, [])
 
   return (
     <section
@@ -76,6 +87,11 @@ export function PipelineStatus({ isSubmitted, pipelineStatus }: PipelineStatusPr
           )
         })}
       </ol>
+      {elapsedSeconds >= 5 ? (
+        <p className="mt-3 text-[11px] text-muted-foreground" aria-hidden="true">
+          Working for {elapsedSeconds}s · Checking filing evidence and citations.
+        </p>
+      ) : null}
     </section>
   )
 }

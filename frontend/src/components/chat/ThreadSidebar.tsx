@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Loader2, MessageSquareText, Plus, Trash2 } from 'lucide-react'
+import { Loader2, MessageSquareText, Plus, RotateCw, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Logo } from '@/components/Logo'
@@ -41,13 +41,15 @@ export function ThreadSidebar() {
   const navigate = useNavigate()
   const { threadId } = useParams()
   const { setOpenMobile, isMobile } = useSidebar()
-  const { threads, isLoading, error, createNewThread, deleteThread } = useThreads()
+  const { threads, isLoading, error, refreshThreads, createNewThread, deleteThread } = useThreads()
   const { removeSession } = useChatSessions()
   const [isCreating, setIsCreating] = useState(false)
+  const [isRetryingThreads, setIsRetryingThreads] = useState(false)
   const [threadToDelete, setThreadToDelete] = useState<ThreadSummary | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const groups = groupByRecency(threads, (thread) => thread.updatedAt)
+  const showThreadLoading = isLoading || isRetryingThreads
 
   async function handleNewChat() {
     setIsCreating(true)
@@ -85,11 +87,35 @@ export function ThreadSidebar() {
     }
   }
 
+  async function handleRetryThreads() {
+    if (isRetryingThreads) return
+    setIsRetryingThreads(true)
+    try {
+      await refreshThreads()
+    } finally {
+      setIsRetryingThreads(false)
+    }
+  }
+
   return (
     <>
       <Sidebar variant="floating" className="app-sidebar">
         <SidebarHeader className="gap-5 p-4 pb-3">
-          <Logo className="px-1 py-1" />
+          <div className="flex items-center justify-between gap-2">
+            <Logo className="px-1 py-1" />
+            {isMobile ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-10 shrink-0 rounded-lg"
+                aria-label="Close conversations sidebar"
+                onClick={() => setOpenMobile(false)}
+              >
+                <X />
+              </Button>
+            ) : null}
+          </div>
           <Button
             className="h-10 w-full justify-start gap-2.5 rounded-lg px-3 text-left"
             onClick={() => void handleNewChat()}
@@ -109,7 +135,7 @@ export function ThreadSidebar() {
               {threads.length}
             </span>
           </div>
-          {isLoading ? (
+          {showThreadLoading ? (
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu>
@@ -123,17 +149,27 @@ export function ThreadSidebar() {
             </SidebarGroup>
           ) : null}
 
-          {!isLoading && error ? (
-            <p className="px-3 py-2 text-sm text-destructive" role="alert">
-              {error}
-            </p>
+          {!showThreadLoading && error ? (
+            <div className="flex flex-col items-start gap-2 px-3 py-2">
+              <p className="text-sm text-destructive" role="alert">{error}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isRetryingThreads}
+                onClick={() => void handleRetryThreads()}
+              >
+                <RotateCw data-icon="inline-start" className={isRetryingThreads ? 'animate-spin' : undefined} />
+                {isRetryingThreads ? 'Trying again…' : 'Retry'}
+              </Button>
+            </div>
           ) : null}
 
-          {!isLoading && !error && threads.length === 0 ? (
+          {!showThreadLoading && !error && threads.length === 0 ? (
             <p className="px-3 py-2 text-sm text-muted-foreground">No conversations yet.</p>
           ) : null}
 
-          {!isLoading && !error
+          {!showThreadLoading && !error
             ? groups.map((group) => (
                 <SidebarGroup key={group.label}>
                   <SidebarGroupLabel>{group.label}</SidebarGroupLabel>

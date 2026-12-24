@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, FileSearch2, Sparkles } from 'lucide-react'
+import { ArrowUpRight, FileSearch2, LoaderCircle, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { PromptSuggestion } from '@/components/ui/prompt-suggestion'
@@ -78,6 +78,12 @@ export function ChatEmptyPage() {
         <p className="mt-5 text-center text-[11px] text-slate-500">
           Verify important figures against the linked filing source.
         </p>
+        {isStarting ? (
+          <p className="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground" role="status">
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+            Opening your research chat…
+          </p>
+        ) : null}
       </div>
     </main>
   )

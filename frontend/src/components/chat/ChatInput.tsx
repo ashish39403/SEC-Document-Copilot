@@ -28,7 +28,7 @@ export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
   }
 
   return (
-    <div className="border-t bg-background px-3 pb-3 pt-3 sm:px-6 sm:pb-4 sm:pt-4">
+    <div className="border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pb-4 sm:pt-4">
       <div className="mx-auto w-full max-w-[800px]">
         <PromptInput
           value={input}
@@ -53,7 +53,7 @@ export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
             </div>
             {isBusy ? (
               <PromptInputAction tooltip="Stop">
-                  <Button type="button" size="icon" variant="secondary" className="size-9 rounded-lg" onClick={onStop} aria-label="Stop generating">
+                  <Button type="button" size="icon" variant="secondary" className="size-11 rounded-xl" onClick={onStop} aria-label="Stop generating">
                   <Square className="size-4 fill-current" />
                 </Button>
               </PromptInputAction>
@@ -62,7 +62,7 @@ export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
                 <Button
                   type="button"
                   size="icon"
-                  className="size-9 rounded-lg"
+                  className="size-11 rounded-xl"
                   onClick={submit}
                   disabled={input.trim() === ''}
                   aria-label="Send message"

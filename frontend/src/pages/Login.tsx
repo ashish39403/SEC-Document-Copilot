@@ -44,7 +44,7 @@ export function Login() {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@driftwood.com"
+            placeholder="you@example.com"
             className="h-11 rounded-lg bg-background px-3.5 placeholder:text-muted-foreground"
           />
         </div>

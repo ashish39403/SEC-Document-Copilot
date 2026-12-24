@@ -32,7 +32,7 @@ function ChatHeader() {
       </div>
       <div className="hidden shrink-0 items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-muted-foreground sm:flex">
         <ShieldCheck className="size-3.5 text-slate-600" />
-        <span className="text-[11px] font-medium text-slate-700">Evidence linked</span>
+        <span className="text-[11px] font-medium text-slate-700">Citation-backed research</span>
       </div>
     </header>
   )

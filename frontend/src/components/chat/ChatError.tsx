@@ -23,6 +23,10 @@ export function ChatError({ error, onRetry }: ChatErrorProps) {
           <Link to="/login" className="mt-1 inline-block font-medium text-foreground">
             Sign in again
           </Link>
+        ) : classified.kind === 'auth' ? (
+          <Link to="/chats" className="mt-1 inline-block font-medium text-foreground">
+            Back to conversations
+          </Link>
         ) : (
           <Button
             type="button"

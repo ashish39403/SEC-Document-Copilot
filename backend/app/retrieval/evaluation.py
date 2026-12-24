@@ -1,0 +1,42 @@
+"""Small, explicit retrieval evaluation helpers for labeled questions."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from statistics import mean
+
+from app.retrieval.types import RetrievedPassage, SearchFilters
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalCase:
+    name: str
+    query: str
+    filters: SearchFilters
+    relevant_chunk_indexes: frozenset[int]
+
+
+def retrieval_metrics(
+    cases: list[RetrievalCase],
+    results: list[list[RetrievedPassage]],
+    *,
+    k: int,
+) -> dict[str, float]:
+    if len(cases) != len(results):
+        raise ValueError("Each retrieval case must have one result list")
+    if not cases:
+        return {f"recall@{k}": 0.0, "mrr": 0.0}
+
+    recalls: list[float] = []
+    reciprocal_ranks: list[float] = []
+    for case, passages in zip(cases, results, strict=True):
+        retrieved = [p.chunk_index for p in passages[:k]]
+        relevant_found = case.relevant_chunk_indexes.intersection(retrieved)
+        recalls.append(len(relevant_found) / len(case.relevant_chunk_indexes))
+        first_rank = next(
+            (rank for rank, index in enumerate(retrieved, start=1)
+             if index in case.relevant_chunk_indexes),
+            None,
+        )
+        reciprocal_ranks.append(0.0 if first_rank is None else 1.0 / first_rank)
+    return {f"recall@{k}": mean(recalls), "mrr": mean(reciprocal_ranks)}

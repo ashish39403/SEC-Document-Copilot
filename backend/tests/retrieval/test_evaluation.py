@@ -40,4 +40,22 @@ def test_retrieval_metrics_calculates_recall_at_k_and_mrr() -> None:
     )
 
     assert metrics["recall@2"] == pytest.approx(0.75)
+    assert metrics["hit_rate@2"] == 1.0
+    assert metrics["precision@2"] == pytest.approx(0.5)
+    assert metrics["ndcg@2"] > 0.0
     assert metrics["mrr"] == pytest.approx(0.75)
+
+
+def test_retrieval_metrics_handles_cases_without_relevant_chunks() -> None:
+    case = RetrievalCase("empty", "q", SearchFilters(), frozenset())
+
+    metrics = retrieval_metrics([case], [[]], k=5)
+
+    assert metrics["hit_rate@5"] == 0.0
+    assert metrics["recall@5"] == 0.0
+    assert metrics["ndcg@5"] == 0.0
+
+
+def test_retrieval_metrics_rejects_non_positive_k() -> None:
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        retrieval_metrics([], [], k=0)

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.progress import report_progress
+
+logger = logging.getLogger(__name__)
 
 
 def emit_tool_start(deps: DocumentAgentDeps, name: str, detail: str) -> None:
     report_progress(f"tool {name} start {detail}")
+    logger.info("rag tool started thread_id=%s tool=%s", deps.thread_id, name)
     stage, message = _tool_start_status(name, detail)
     deps.emit_status(stage, message)
 
@@ -15,6 +20,12 @@ def emit_tool_start(deps: DocumentAgentDeps, name: str, detail: str) -> None:
 def emit_agent_start(deps: DocumentAgentDeps, *, model: str, request_limit: int) -> None:
     report_progress(
         f"agent run start model={model} request_limit={request_limit}"
+    )
+    logger.info(
+        "rag agent started thread_id=%s model=%s request_limit=%d",
+        deps.thread_id,
+        model,
+        request_limit,
     )
     deps.emit_status("analyzing", "Analyzing your question…")
 
@@ -31,6 +42,14 @@ def emit_agent_done(
         "agent run done "
         f"requests={requests} tool_calls={tool_calls} "
         f"input_tokens={input_tokens} output_tokens={output_tokens}"
+    )
+    logger.info(
+        "rag agent usage thread_id=%s requests=%d tool_calls=%d input_tokens=%s output_tokens=%s",
+        deps.thread_id,
+        requests,
+        tool_calls,
+        input_tokens,
+        output_tokens,
     )
     deps.emit_status("verifying", "Verifying citations…")
 

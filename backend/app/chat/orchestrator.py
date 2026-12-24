@@ -20,7 +20,6 @@ from app.chat.streaming import (
 )
 from app.grounding.validator import (
     GroundingValidator,
-    ValidationResult,
     prune_unreferenced_citations,
 )
 from app.retrieval.retriever import DocumentRetriever
@@ -33,12 +32,6 @@ INSUFFICIENT_EVIDENCE_ANSWER = (
     "I couldn’t find enough filing evidence in the current corpus to answer this. "
     "Try narrowing the company, filing, or reporting period."
 )
-UNVERIFIED_ANSWER = (
-    "I couldn’t verify an answer against the retrieved filing passages. "
-    "Try narrowing the company, filing, or reporting period."
-)
-
-
 async def _yield_status_updates(
     status_queue: asyncio.Queue[tuple[str, str]],
     agent_task: asyncio.Task[GroundedAnswer],
@@ -142,7 +135,20 @@ async def run_turn(
 
         grounded = prune_unreferenced_citations(grounded)
         validation_started_at = time.perf_counter()
-        validation = await GroundingValidator().validate(grounded, registry)
+        try:
+            validation = await GroundingValidator().validate(grounded, registry)
+        except Exception:
+            logger.exception(
+                "chat grounding validation failed thread_id=%s attempt=%d elapsed_seconds=%.2f",
+                thread_id,
+                attempt,
+                time.perf_counter() - validation_started_at,
+            )
+            async for event in stream_error(
+                "I couldn't verify the answer against filing evidence. Please retry."
+            ):
+                yield event
+            return
         logger.info(
             "chat grounding validation completed thread_id=%s attempt=%d ok=%s elapsed_seconds=%.2f",
             thread_id,
@@ -167,12 +173,16 @@ async def run_turn(
         return
 
     if not validation.ok:
-        grounded = GroundedAnswer(
-            answer=UNVERIFIED_ANSWER,
-            citations=[],
-            insufficient_evidence=True,
+        logger.warning(
+            "chat answer rejected after grounding validation thread_id=%s attempts=%d",
+            thread_id,
+            attempt,
         )
-        validation = ValidationResult(ok=True)
+        async for event in stream_error(
+            "I couldn't verify the answer against filing evidence. Please retry."
+        ):
+            yield event
+        return
 
     if validation.ok:
         async for event in stream_status("streaming", "Preparing answer…"):

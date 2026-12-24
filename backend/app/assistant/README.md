@@ -84,9 +84,13 @@ The agent returns `GroundedAnswer` (`outputs.py`):
 
 Grounding does **not** re-retrieve or re-score passages. It only checks that the model stayed inside the evidence boundary established by tool calls during the turn.
 
-## Progress logging (smoke / Jupyter)
+## Runtime and smoke logging
 
-`progress.py` exposes optional listeners. `scripts/smoke_assistant.py` registers a listener that prints timestamped lines (flushed) for:
+Runtime logs include thread ID, agent attempt duration, tool name and duration,
+retrieval result count, validation outcome, and model request/token usage when
+available. Log messages do not intentionally include questions or answer text. `progress.py` also
+exposes optional listeners. `scripts/smoke_assistant.py` registers a listener
+that prints timestamped lines (flushed) for:
 
 - Agent start and completion (request count, token usage)
 - Each tool start and finish (duration, result count)

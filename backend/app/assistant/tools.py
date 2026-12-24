@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import logging
 import time
 from uuid import UUID
 
@@ -21,6 +22,8 @@ from app.database.documents import (
 from app.database.models import DocumentChunk, SourceDocument
 from app.database.session import get_session
 from app.retrieval.types import RetrievedPassage, SearchFilters, format_passages_for_agent
+
+logger = logging.getLogger(__name__)
 
 
 def _passage_from_chunk(
@@ -131,15 +134,35 @@ async def _run_tool(
 ):
     emit_tool_start(deps, name, detail)
     started = time.perf_counter()
-    result = await asyncio.to_thread(functools.partial(fn, *args, **kwargs))
+    try:
+        result = await asyncio.to_thread(functools.partial(fn, *args, **kwargs))
+    except Exception:
+        logger.exception(
+            "rag tool failed thread_id=%s tool=%s elapsed_seconds=%.2f",
+            deps.thread_id,
+            name,
+            time.perf_counter() - started,
+        )
+        raise
     if isinstance(result, list):
         summary = f"{len(result)} results"
+        result_count = len(result)
     elif result is None:
         summary = "not found"
+        result_count = 0
     else:
         summary = "1 result"
+        result_count = 1
+    elapsed = time.perf_counter() - started
     report_progress(
-        f"tool {name} done ({summary}) in {time.perf_counter() - started:.2f}s"
+        f"tool {name} done ({summary}) in {elapsed:.2f}s"
+    )
+    logger.info(
+        "rag tool completed thread_id=%s tool=%s result_count=%d elapsed_seconds=%.2f",
+        deps.thread_id,
+        name,
+        result_count,
+        elapsed,
     )
     return result
 

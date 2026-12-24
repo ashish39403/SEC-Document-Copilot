@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from langfuse import propagate_attributes
 from pydantic_ai import Agent, UsageLimits
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -18,6 +19,7 @@ from app.assistant.tools import (
     search_filings,
 )
 from app.config import settings
+from app.observability.langfuse import get_langfuse_client
 
 _INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 INSTRUCTIONS = _INSTRUCTIONS_PATH.read_text(encoding="utf-8")
@@ -46,16 +48,39 @@ def get_document_agent() -> Agent[DocumentAgentDeps, GroundedAnswer]:
 
 
 def run_document_agent(query: str, deps: DocumentAgentDeps) -> GroundedAnswer:
+    langfuse = get_langfuse_client()
     emit_agent_start(
         deps,
         model=settings.openai_chat_model,
         request_limit=settings.openai_agent_request_limit,
     )
-    result = get_document_agent().run_sync(
-        query,
-        deps=deps,
-        usage_limits=UsageLimits(request_limit=settings.openai_agent_request_limit),
-    )
+    if langfuse is None:
+        result = get_document_agent().run_sync(
+            query,
+            deps=deps,
+            usage_limits=UsageLimits(request_limit=settings.openai_agent_request_limit),
+        )
+    else:
+        with langfuse.start_as_current_observation(
+            as_type="agent",
+            name="document-copilot.answer",
+            metadata={
+                "model": settings.openai_chat_model,
+                "request_limit": settings.openai_agent_request_limit,
+            },
+        ):
+            with propagate_attributes(
+                session_id=str(deps.thread_id),
+                tags=["document-copilot", "sec-rag"],
+                environment=settings.langfuse_environment,
+            ):
+                result = get_document_agent().run_sync(
+                    query,
+                    deps=deps,
+                    usage_limits=UsageLimits(
+                        request_limit=settings.openai_agent_request_limit
+                    ),
+                )
     usage = result.usage
     emit_agent_done(
         deps,

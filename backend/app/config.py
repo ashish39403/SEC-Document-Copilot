@@ -1,7 +1,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import Field, computed_field, field_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     openai_agent_request_limit: int = 20
     openai_agent_temperature: float = 0.0
 
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_environment: str = "development"
+
     retrieval_candidate_k: int = 50
     retrieval_top_k: int = 10
     retrieval_rrf_k: int = 60
@@ -49,6 +54,20 @@ class Settings(BaseSettings):
         if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
             raise ValueError("OPENAI_BASE_URL must be an HTTP(S) URL without credentials")
         return value.rstrip("/")
+
+    @field_validator("langfuse_base_url")
+    @classmethod
+    def validate_langfuse_base_url(cls, value: str) -> str:
+        url = urlsplit(value)
+        if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
+            raise ValueError("LANGFUSE_BASE_URL must be an HTTP(S) URL without credentials")
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def validate_langfuse_keys(self) -> "Settings":
+        if bool(self.langfuse_public_key) != bool(self.langfuse_secret_key):
+            raise ValueError("LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY must be set together")
+        return self
 
     @computed_field
     @property

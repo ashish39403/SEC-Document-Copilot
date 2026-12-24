@@ -1,8 +1,12 @@
-"""Evaluate hybrid retrieval on a small manually labeled Apple 2025 set."""
+"""Run the manually labeled retrieval benchmark against the local corpus."""
 
 from __future__ import annotations
 
+import argparse
 import json
+import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 from app.retrieval.evaluation import RetrievalCase, retrieval_metrics
 from app.retrieval.retriever import DocumentRetriever
@@ -28,27 +32,46 @@ CASES = [
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--k", type=int, default=5, help="Metric cutoff, default 5")
+    parser.add_argument("--output", type=Path, help="Optional JSON report path")
+    args = parser.parse_args()
+
     retriever = DocumentRetriever()
-    results = [
-        retriever.search(case.query, filters=case.filters, top_k=10)
-        for case in CASES
-    ]
-    report = {
-        "cases": [
+    results = []
+    cases = []
+    for case in CASES:
+        started = time.perf_counter()
+        passages = retriever.search(case.query, filters=case.filters, top_k=max(10, args.k))
+        elapsed = time.perf_counter() - started
+        results.append(passages)
+        cases.append(
             {
                 "name": case.name,
+                "latency_seconds": round(elapsed, 3),
                 "relevant_chunk_indexes": sorted(case.relevant_chunk_indexes),
-                "retrieved_chunk_indexes": [p.chunk_index for p in passages],
+                "retrieved_chunk_indexes": [p.chunk_index for p in passages[: args.k]],
                 "hit": any(
-                    p.chunk_index in case.relevant_chunk_indexes for p in passages
+                    p.chunk_index in case.relevant_chunk_indexes for p in passages[: args.k]
                 ),
             }
-            for case, passages in zip(CASES, results, strict=True)
-        ],
-        "metrics": retrieval_metrics(CASES, results, k=5),
-        "note": "Labels cover the currently ingested Apple 2025 10-K only.",
+        )
+
+    report = {
+        "evaluated_at": datetime.now(UTC).isoformat(),
+        "k": args.k,
+        "case_count": len(CASES),
+        "metrics": retrieval_metrics(CASES, results, k=args.k),
+        "cases": cases,
+        "coverage_note": "Manual labels cover Apple 2025 10-K only. Add reviewed labels before using as a broad corpus score.",
     }
-    print(json.dumps(report, indent=2))
+    output = json.dumps(report, indent=2)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(output + "\n", encoding="utf-8")
+        print(f"Evaluation report written to {args.output}")
+    else:
+        print(output)
 
 
 if __name__ == "__main__":

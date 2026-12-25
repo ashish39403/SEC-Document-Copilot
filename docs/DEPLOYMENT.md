@@ -11,11 +11,10 @@ The GitHub Actions workflow is `.github/workflows/ci-cd.yml`.
 
 ## GitHub configuration
 
-Add this repository variable:
+Add these repository variables:
 
 | Variable | Value |
 | --- | --- |
-| `VITE_API_BASE_URL` | Public backend URL the browser can reach, such as `http://EC2_PUBLIC_IP:8000` |
 | `DOCKERHUB_USERNAME` | Docker Hub username, for example `ashish731` |
 | `ENABLE_EC2_DEPLOY` | Leave unset or `false` until EC2 and all deployment secrets are ready; then set to `true` |
 
@@ -36,7 +35,7 @@ The workflow uses `DOCKERHUB_TOKEN` to publish images and EC2 uses the same toke
 
 Install Docker Engine with the Docker Compose v2 plugin. Create `/opt/docs-copilot/backend.env` on EC2 and populate it with the backend production settings from `backend/.env.example`. Set `ALLOWED_ORIGINS` to the deployed frontend origin. Keep this file on EC2; do not commit it.
 
-The EC2 security group must allow inbound SSH from the deployment runner and application traffic on ports `3000` and `8000` from the intended clients. The frontend build embeds `VITE_API_BASE_URL`, so update that variable and push again if the public API URL changes.
+The EC2 security group must allow inbound SSH from the deployment runner, HTTP on port `80`, and HTTPS on port `443`. Nginx terminates TLS on ports `80` and `443`, then proxies frontend and API traffic to the containers on ports `3000` and `8000`. The production frontend image embeds `https://15.252.236.130` as its API base URL.
 
 ## Local image builds
 

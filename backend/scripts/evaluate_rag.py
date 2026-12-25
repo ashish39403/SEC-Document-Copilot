@@ -53,7 +53,7 @@ def main() -> int:
         "evaluated_at": datetime.now(UTC).isoformat(),
         "case": args.case,
         "model": settings.openai_chat_model,
-        "expected_insufficient_evidence": case["expected_insufficient_evidence"],
+        "expected_insufficient_evidence": case["Expected_insufficient_evidence"],
     }
     try:
         if langfuse is None:

@@ -1,6 +1,6 @@
 # Retrieval
 
-Hybrid search over SEC filing chunks stored in PostgreSQL. For the full path from analyst question through agent tools to grounding validation, see [`../assistant/README.md`](../assistant/README.md). Each query runs **semantic** (pgvector) and **keyword** (full-text) searches in parallel, fuses the ranked lists with **Reciprocal Rank Fusion (RRF)**, then hydrates the top hits with document metadata and optional neighboring chunks for context.
+Hybrid search over SEC filing chunks stored in Neon PostgreSQL and Qdrant Cloud. For the full path from analyst question through agent tools to grounding validation, see [`../assistant/README.md`](../assistant/README.md). Each query runs **semantic** (Qdrant) and **keyword** (PostgreSQL full-text) searches in parallel, fuses the ranked lists with **Reciprocal Rank Fusion (RRF)**, then hydrates the top hits with document metadata and optional neighboring chunks for context.
 
 ## Pipeline
 
@@ -12,7 +12,7 @@ flowchart TD
     E -->|OpenAI embedding| VEC[Query vector]
     KW --> FTSQ[3-5 keyword terms]
 
-    VEC --> DUAL[semantic_search + full_text_search in parallel]
+    VEC --> DUAL[Qdrant semantic_search + PostgreSQL full_text_search in parallel]
     FTSQ --> DUAL
 
     DUAL -->|top candidate_k each| SEM_IDS[Semantic ranked IDs]
@@ -34,7 +34,7 @@ flowchart TD
 
 1. **Parallel prep** — `embed_query` embeds the **full** user query for semantic search. In parallel, `keywords.extract_fts_keywords` uses a small OpenAI model to distill 3–5 domain terms for full-text search (skipped for short, keyword-like queries). Search filters (e.g. ticker) are passed into extraction so redundant company names can be omitted.
 
-2. **Dual search (parallel)** — `retriever._dual_search` runs semantic and full-text queries concurrently, each on its own DB session. Semantic search orders by pgvector cosine distance (`<=>`); score is `1 - distance`. Full-text search runs `plainto_tsquery` on the extracted keyword string against the ingest-generated `search_vector` column and ranks with `ts_rank_cd`. Both return up to `candidate_k` hits.
+2. **Dual search (parallel)** — `retriever._dual_search` runs Qdrant and PostgreSQL full-text queries concurrently. Qdrant applies company, form and fiscal-year payload filters and returns cosine scores. Full-text search runs `plainto_tsquery` against the generated `search_vector` column and ranks with `ts_rank_cd`. Both return up to `candidate_k` hits.
 
 4. **Fusion** — `fusion.reciprocal_rank_fusion` merges the two ID lists. Each appearance at rank `r` (1-based) adds `1 / (k + r)` to that chunk's score. Results are sorted by total score descending; the list is truncated to `top_k`.
 

@@ -23,7 +23,9 @@ from ingest.chunking import ChunkRecord
 pytestmark = pytest.mark.integration
 
 
-def test_ingestion_rerun_and_failed_reindex_are_atomic(monkeypatch, tmp_path) -> None:
+def test_ingestion_rerun_and_cited_chunks_cannot_be_reindexed(
+    monkeypatch, tmp_path
+) -> None:
     url = make_url(settings.sqlalchemy_database_url)
     if url.host not in ("localhost", "127.0.0.1") or url.port != 5433:
         pytest.fail("Use the local Docker database on port 5433")
@@ -35,9 +37,6 @@ def test_ingestion_rerun_and_failed_reindex_are_atomic(monkeypatch, tmp_path) ->
     )
     monkeypatch.setattr(
         "ingest.chunk_and_embed.chunk_document", lambda *a, **kw: [record]
-    )
-    monkeypatch.setattr(
-        "ingest.chunk_and_embed.embed_texts", lambda texts: [[1.0] + [0.0] * 1535]
     )
 
     with get_engine().connect() as connection:
@@ -62,15 +61,6 @@ def test_ingestion_rerun_and_failed_reindex_are_atomic(monkeypatch, tmp_path) ->
                 session.commit()
                 assert ingest_document(session, accession) == 0
 
-                def fail_embeddings(_):
-                    raise RuntimeError("provider unavailable")
-
-                monkeypatch.setattr(
-                    "ingest.chunk_and_embed.embed_texts", fail_embeddings
-                )
-                with pytest.raises(RuntimeError, match="provider unavailable"):
-                    ingest_document(session, accession, force=True)
-                session.rollback()
                 chunk = session.scalar(
                     select(DocumentChunk).where(
                         DocumentChunk.document_id == document.id

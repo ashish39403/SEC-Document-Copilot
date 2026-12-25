@@ -20,6 +20,7 @@ dependencies = [
     "pydantic-ai==1.104.0",
     "pydantic-settings==2.14.1",
     "pyjwt==2.13.0",
+    "qdrant-client==1.20.1",
     "sqlalchemy==2.0.50",
     "structlog==25.5.0",
     "tiktoken==0.12.0",

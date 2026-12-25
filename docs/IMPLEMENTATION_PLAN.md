@@ -29,7 +29,7 @@ JWT access tokens expire after 30 minutes by default. Email verification, passwo
 - [x] Verify live embeddings through the configured OpenAI-compatible provider.
 - [x] Test interrupted reindexing and preservation of cited chunks in PostgreSQL.
 
-Apple's 2025 filing produced 609 chunks and 44 tables. The iPhone sales row was checked against the source HTML. Live embeddings were stored and an unchanged rerun was skipped.
+Apple's 2025 filing produced 609 chunks and 44 tables. The iPhone sales row was checked against the source HTML. Embeddings are now stored only in Qdrant; the PostgreSQL embedding column is removed by the Qdrant-only migration.
 
 ## Phase 4 — Hybrid retrieval
 
@@ -44,6 +44,8 @@ MRR = 0.67. This is a smoke baseline, not a broad corpus quality claim; expand t
 set as more filings are ingested. On the current 609-chunk corpus PostgreSQL chose a
 sequential scan for vector search (about 7.5 ms) and used the GIN full-text index (about
 0.7 ms), which is expected for a small table.
+
+Qdrant Cloud is the only dense-vector store. The initial PostgreSQL vector baseline above is historical. The Qdrant path, payload filters and Neon-backed hybrid retrieval still need live validation before deployment.
 
 ## Phase 5 — Grounded answers
 

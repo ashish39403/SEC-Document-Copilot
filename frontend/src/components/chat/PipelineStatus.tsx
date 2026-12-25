@@ -41,7 +41,9 @@ export function PipelineStatus({ isSubmitted, pipelineStatus }: PipelineStatusPr
 
   return (
     <section
+      role="status"
       aria-live="polite"
+      aria-atomic="true"
       aria-label="Research progress"
       className="w-full max-w-xl rounded-xl border bg-card p-3.5 shadow-sm sm:p-4"
     >

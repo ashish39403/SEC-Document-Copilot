@@ -66,7 +66,11 @@ function ChatThreadView({ threadId, initialMessages, initialPrompt }: ChatThread
 
       {error ? (
         <div className="mx-auto w-full max-w-3xl px-4 pb-2">
-          <ChatError error={error} onRetry={() => void regenerate()} />
+          <ChatError
+            error={error}
+            onRetry={() => void regenerate()}
+            isRetrying={status === 'submitted' || status === 'streaming'}
+          />
         </div>
       ) : null}
 

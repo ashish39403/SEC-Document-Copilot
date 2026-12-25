@@ -40,6 +40,7 @@ export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
           <PromptInputTextarea
             placeholder="Ask about a company, filing, or financial trend…"
             aria-label="Ask a question about SEC filings"
+            disabled={isBusy}
             className="min-h-[52px] px-2 pt-2 text-sm leading-6 placeholder:text-muted-foreground sm:min-h-[58px]"
           />
           <PromptInputActions className="justify-between px-1 pb-0.5 pt-1">

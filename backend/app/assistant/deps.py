@@ -34,6 +34,7 @@ class DocumentAgentDeps:
     registry: TurnRegistry
     thread_id: UUID
     user_id: UUID
+    user_query: str = ""
     on_status: StatusCallback | None = None
 
     def emit_status(self, stage: str, message: str) -> None:

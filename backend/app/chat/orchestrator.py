@@ -8,8 +8,6 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 
-from pydantic_ai.exceptions import UsageLimitExceeded
-
 from app.assistant.agent import run_document_agent
 from app.assistant.deps import DocumentAgentDeps, TurnRegistry
 from app.assistant.outputs import GroundedAnswer
@@ -20,12 +18,12 @@ from app.chat.streaming import (
     stream_error,
     stream_status,
 )
-from app.config import settings
 from app.grounding.validator import (
     GroundingValidator,
     prune_unreferenced_citations,
 )
 from app.retrieval.retriever import DocumentRetriever
+from app.retrieval.query_scope import infer_query_scope
 from app.schemas.chat import UIMessage
 
 logger = logging.getLogger(__name__)
@@ -35,6 +33,8 @@ INSUFFICIENT_EVIDENCE_ANSWER = (
     "I couldn’t find enough filing evidence in the current corpus to answer this. "
     "Try narrowing the company, filing, or reporting period."
 )
+
+
 async def _yield_status_updates(
     status_queue: asyncio.Queue[tuple[str, str]],
     agent_task: asyncio.Task[GroundedAnswer],
@@ -84,6 +84,7 @@ async def run_turn(
             registry=registry,
             thread_id=thread_id,
             user_id=user.id,
+            user_query=query,
             on_status=on_status,
         )
         agent_query = query
@@ -109,20 +110,6 @@ async def run_turn(
 
         try:
             grounded = await agent_task
-        except UsageLimitExceeded:
-            logger.warning(
-                "chat agent usage limit reached thread_id=%s attempt=%d request_limit=%d tool_calls_limit=%d elapsed_seconds=%.2f",
-                thread_id,
-                attempt,
-                settings.openai_agent_request_limit,
-                settings.openai_agent_tool_calls_limit,
-                time.perf_counter() - agent_started_at,
-            )
-            async for event in stream_error(
-                "This question needed too many search steps. Please narrow the company or filing period and try again."
-            ):
-                yield event
-            return
         except Exception:
             logger.exception(
                 "chat agent failed thread_id=%s attempt=%d elapsed_seconds=%.2f",
@@ -145,6 +132,32 @@ async def run_turn(
         if grounded.insufficient_evidence:
             grounded = grounded.model_copy(
                 update={"answer": INSUFFICIENT_EVIDENCE_ANSWER, "citations": []}
+            )
+
+        requested_scope = infer_query_scope(query)
+        wrong_scope_citations = [
+            citation
+            for citation in grounded.citations
+            if (passage := registry.passages_by_chunk_id.get(citation.chunk_id))
+            and (
+                (requested_scope.ticker and passage.ticker != requested_scope.ticker)
+                or (
+                    requested_scope.fiscal_years
+                    and passage.fiscal_year not in requested_scope.fiscal_years
+                )
+            )
+        ]
+        if wrong_scope_citations:
+            logger.warning(
+                "chat answer citations crossed requested scope thread_id=%s ticker=%s fiscal_years=%s",
+                thread_id,
+                requested_scope.ticker,
+                requested_scope.fiscal_years,
+            )
+            grounded = GroundedAnswer(
+                answer=INSUFFICIENT_EVIDENCE_ANSWER,
+                citations=[],
+                insufficient_evidence=True,
             )
 
         async for event in stream_status("verifying", "Verifying citations…"):

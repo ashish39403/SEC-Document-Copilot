@@ -17,6 +17,12 @@ from app.database.models import (
     SourceDocument,
 )
 from app.database.session import get_session
+from app.vectorstore.qdrant import (
+    delete_points,
+    document_is_indexed,
+    ensure_collection,
+    upsert_document_chunks,
+)
 from ingest.chunking import (
     ChunkRecord,
     chunk_document,
@@ -136,12 +142,11 @@ def ingest_document(
     if force:
         _delete_chunks(session, document.id)
         session.flush()
-    vectors = embed_texts([record.text for record in records])
     tables = _document_tables_from_records(document.id, records)
     session.add_all(tables)
     session.flush()
     table_ids = {table.table_index: str(table.id) for table in tables}
-    for record, vector in zip(records, vectors, strict=True):
+    for record in records:
         metadata = dict(record.chunk_metadata)
         if metadata.get("table_index") in table_ids:
             metadata["table_id"] = table_ids[metadata["table_index"]]
@@ -153,7 +158,6 @@ def ingest_document(
                 page=record.page,
                 section=record.section,
                 token_count=record.token_count,
-                embedding=vector,
                 chunk_metadata=metadata,
             )
         )
@@ -167,11 +171,51 @@ def ingest_document(
 def ingest_accessions(
     accessions: list[str], *, force: bool = False, dry_run: bool = False
 ) -> None:
+    if not dry_run:
+        ensure_collection()
+
     for accession in accessions:
         with get_session() as session:
+            document = session.scalar(
+                select(SourceDocument).where(
+                    SourceDocument.accession_number == accession
+                )
+            )
+            if document is None:
+                raise ValueError(f"Load source metadata first for {accession}")
+            old_chunk_ids = (
+                list(
+                    session.scalars(
+                        select(DocumentChunk.id).where(
+                            DocumentChunk.document_id == document.id
+                        )
+                    ).all()
+                )
+                if force
+                else []
+            )
             count = ingest_document(session, accession, force=force, dry_run=dry_run)
             if not dry_run:
                 session.commit()
+                chunks = list(
+                    session.scalars(
+                        select(DocumentChunk)
+                        .where(DocumentChunk.document_id == document.id)
+                        .order_by(DocumentChunk.chunk_index)
+                    ).all()
+                )
+                if not chunks:
+                    raise ValueError(f"No persisted chunks found for {accession}")
+                if count or not document_is_indexed(document.id, len(chunks)):
+                    vectors = embed_texts([chunk.text for chunk in chunks])
+                    upsert_document_chunks(document, chunks, vectors)
+                current_ids = {chunk.id for chunk in chunks}
+                stale_ids = [
+                    chunk_id
+                    for chunk_id in old_chunk_ids
+                    if chunk_id not in current_ids
+                ]
+                delete_points(stale_ids)
             print(
                 f"{accession}: {count} chunks" if count else f"{accession}: unchanged"
             )

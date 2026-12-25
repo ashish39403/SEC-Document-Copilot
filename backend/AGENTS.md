@@ -5,7 +5,7 @@ Read the root [AGENTS.md](../AGENTS.md) and target architecture first. Persisten
 ## Stack and boundaries
 
 - Use FastAPI, Pydantic, SQLAlchemy, psycopg, Alembic and the OpenAI SDK.
-- Keep RAG orchestration in focused Python modules. Use pgvector and PostgreSQL full-text search with RRF.
+- Keep RAG orchestration in focused Python modules. Use Qdrant for dense vector search and PostgreSQL full-text search with RRF.
 - Centralize configuration in `app/config.py`. Do not use `load_dotenv` or scattered environment reads.
 - Use async routes and avoid blocking network or database work on the event loop. Keep ingestion separate from request handling.
 - Validate external inputs and model outputs. Check ownership before accessing private chats.

@@ -6,8 +6,8 @@ A source-grounded research assistant for exploring SEC filings. Ask a question i
 
 ## What it does
 
-- Indexes SEC filing text and table context in PostgreSQL with pgvector.
-- Combines semantic vector search and PostgreSQL full-text search, then fuses results with reciprocal rank fusion (RRF).
+- Stores filing text, metadata, conversations and citations in PostgreSQL; stores dense embeddings in Qdrant Cloud.
+- Combines Qdrant vector search and PostgreSQL full-text search, then fuses results with reciprocal rank fusion (RRF).
 - Streams answer progress and responses from a FastAPI backend to a React client.
 - Grounds answers in retrieved filing evidence, validates citations, and abstains when the corpus does not support an answer.
 - Stores private chat threads and messages, with JWT authentication and ownership checks.
@@ -15,16 +15,20 @@ A source-grounded research assistant for exploring SEC filings. Ask a question i
 
 The sample ingestion script is configured for annual 10-K filings for Apple, Microsoft, NVIDIA, Amazon, and Alphabet. Filing data is downloaded locally and is excluded from Git.
 
+The current demo index contains 14 annual filings: Apple and Microsoft FY2021–FY2025, plus NVIDIA FY2022–FY2025. The interface's suggested questions match this indexed coverage.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
     SEC[SEC EDGAR filings] --> INGEST[Parse, normalize, chunk, embed]
-    INGEST --> DB[(PostgreSQL + pgvector)]
+    INGEST --> DB[(Neon PostgreSQL)]
+    INGEST --> QDRANT[(Qdrant Cloud)]
     WEB[React + TypeScript] --> API[FastAPI]
     API --> AUTH[JWT authentication]
     API --> RETRIEVE[Vector + full-text retrieval]
     RETRIEVE --> DB
+    RETRIEVE --> QDRANT
     RETRIEVE --> LLM[OpenAI-compatible model API]
     LLM --> GROUND[Validate answer and citations]
     GROUND --> DB
@@ -39,7 +43,8 @@ flowchart LR
 | API | Python 3.12+, FastAPI, Pydantic |
 | Answer generation | PydanticAI with an OpenAI-compatible model provider |
 | Embeddings | OpenAI-compatible embeddings API |
-| Database and search | PostgreSQL 18, pgvector, PostgreSQL full-text search |
+| Relational database and keyword search | Neon PostgreSQL, PostgreSQL full-text search |
+| Vector database | Qdrant Cloud |
 | Persistence and migrations | SQLAlchemy, psycopg, Alembic |
 | Authentication | JWT access tokens and Argon2 password hashing |
 | Development tools | uv, npm, pytest, Ruff, ESLint, Docker |
@@ -55,7 +60,7 @@ flowchart LR
 - Docker Desktop or Docker Engine
 - An API key and compatible base URL for embeddings and answer generation
 
-### 1. Start PostgreSQL with pgvector
+### 1. Start local PostgreSQL
 
 Create the local database container once:
 
@@ -79,7 +84,7 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env
 ```
 
-Update `backend/.env` with the PostgreSQL password used by Docker, an OpenAI-compatible API key, and its base URL. Keep the database port at `5433` for the Docker command above. URL-encode special characters in the database password.
+For local development, set `DATABASE_URL` to the Docker PostgreSQL URL. For Neon, use the pooled URL as `DATABASE_URL` and the direct URL as `DATABASE_URL_UNPOOLED`. Set `QDRANT_URL` and `QDRANT_API_KEY` from your Qdrant Cloud cluster, plus the OpenAI-compatible API key and base URL. Keep all credentials in `backend/.env`; never put them in the frontend env file. Neon stores filing/chunk text and relational metadata; dense embeddings and vector search live in Qdrant.
 
 Generate a JWT secret with:
 
@@ -106,7 +111,7 @@ cd backend
 uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The API is available at `http://localhost:8000`. Interactive API docs are at [`http://localhost:8000/docs`](http://localhost:8000/docs). Health endpoints are `/health` and `/health/ready`.
+The API is available at `http://localhost:8000`. Interactive API docs are at [`http://localhost:8000/docs`](http://localhost:8000/docs). `/health/ready` checks PostgreSQL and the configured Qdrant collection; ingestion creates the collection when it does not exist.
 
 ### 5. Start the web application
 

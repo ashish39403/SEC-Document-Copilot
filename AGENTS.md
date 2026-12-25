@@ -5,13 +5,13 @@ Read [PRD](docs/PRD.md), [tech stack](docs/TECH_STACK.md), [architecture](docs/a
 ## Target stack
 
 - Backend: Python, FastAPI, Pydantic, OpenAI SDK and custom RAG functions.
-- Database: local PostgreSQL with pgvector, later Neon. Use SQLAlchemy, psycopg and Alembic.
-- Retrieval: pgvector, PostgreSQL full-text search and reciprocal rank fusion.
+- Database: Neon PostgreSQL for relational persistence and full-text search. Use SQLAlchemy, psycopg and Alembic.
+- Vector retrieval: Qdrant Cloud for dense vectors and metadata filtering, combined with PostgreSQL full-text search using reciprocal rank fusion.
 - Frontend: React SPA, TypeScript, Vite, React Router, Tailwind CSS and shadcn/ui.
 - Tooling: uv, npm, pytest, Ruff and ESLint. pgAdmin is an optional database client.
 - Authentication uses FastAPI JWT access tokens and Argon2 password hashes. Enforce chat ownership on private operations.
 
-PydanticAI remains in the answer-generation path until Phase 5. Adapt it according to the plan. Do not introduce LangChain or Qdrant. Docker provides local PostgreSQL with pgvector.
+PydanticAI remains in the answer-generation path until Phase 5. Adapt it according to the plan. Do not introduce LangChain. Qdrant Cloud is the vector store; Docker provides local PostgreSQL for relational persistence and full-text search.
 
 ## Repository
 

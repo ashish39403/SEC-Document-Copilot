@@ -23,20 +23,16 @@ Ingestion commands and cost notes are in the root README.
 
 ## Observability and evaluation
 
-The API logs agent-attempt duration, validation duration, tool duration/result
-counts, model request/tool/token usage when available, and exceptions with
-tracebacks. Application log messages do not intentionally include the analyst's
-question or answer text. When debugging a slow response, compare `rag tool`
-durations with `chat agent completed/failed` and `chat grounding validation`
-events. A failed second attempt may follow a citation-validation retry.
-Agent runs are capped at 8 model requests and 6 tool calls by default. These
-limits are configurable through `OPENAI_AGENT_REQUEST_LIMIT` and
-`OPENAI_AGENT_TOOL_CALLS_LIMIT`; exceeding a cap returns an actionable retry
-message and is logged with the thread ID and elapsed time.
+The API logs retrieval duration, answer-generation duration, grounding
+validation duration, and exceptions with tracebacks. Application log messages
+do not intentionally include the analyst's question or answer text. Each chat
+turn uses one hybrid retrieval pass, one structured answer-generation call, and
+citation grounding validation. There is no account-level question-count limit
+or agent tool-loop cap.
 
 Langfuse tracing is enabled when both `LANGFUSE_PUBLIC_KEY` and
-`LANGFUSE_SECRET_KEY` are set in `backend/.env`. PydanticAI model/tool spans and
-token usage are recorded while prompt and completion content remain excluded.
+`LANGFUSE_SECRET_KEY` are set in `backend/.env`. Answer-generation spans are
+recorded for trace-based debugging.
 Set `LANGFUSE_BASE_URL` for your Cloud region or self-hosted instance. The API
 flushes pending traces on shutdown.
 

@@ -66,6 +66,7 @@ export function MessageList({
                   variant="outline"
                   size="default"
                   className="h-auto min-h-[58px] w-full min-w-0 justify-start whitespace-normal rounded-lg border bg-card px-3.5 py-3 text-left text-xs leading-5 font-medium text-foreground transition-colors hover:bg-muted"
+                  disabled={isBusy}
                   onClick={() => onSendSuggestion(question)}
                 >
                   <span className="min-w-0 whitespace-normal">{question}</span>

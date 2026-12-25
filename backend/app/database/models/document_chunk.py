@@ -4,14 +4,22 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from pgvector.sqlalchemy import Vector
-from sqlalchemy import Computed, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
-from app.database.models.constants import EMBEDDING_DIMENSIONS
 
 if TYPE_CHECKING:
     from app.database.models.message_citation import MessageCitation
@@ -19,7 +27,7 @@ if TYPE_CHECKING:
 
 
 class DocumentChunk(Base):
-    """Retrieval-ready passage with embedding for semantic search.
+    """Retrieval-ready passage and source text for semantic search.
 
     The generated `search_vector` tsvector column is created in the first Alembic
     migration (autogenerate cannot reliably infer generated columns).
@@ -27,12 +35,20 @@ class DocumentChunk(Base):
 
     __tablename__ = "document_chunks"
     __table_args__ = (
-        UniqueConstraint("document_id", "chunk_index", name="uq_document_chunks_document_chunk"),
+        UniqueConstraint(
+            "document_id", "chunk_index", name="uq_document_chunks_document_chunk"
+        ),
         Index("ix_document_chunks_document_id", "document_id"),
-        Index("ix_document_chunks_embedding_hnsw", "embedding", postgresql_using="hnsw",
-              postgresql_ops={"embedding": "vector_cosine_ops"}),
-        Index("ix_document_chunks_search_vector_gin", "search_vector", postgresql_using="gin"),
-        Index("ix_document_chunks_chunk_metadata_gin", "chunk_metadata", postgresql_using="gin"),
+        Index(
+            "ix_document_chunks_search_vector_gin",
+            "search_vector",
+            postgresql_using="gin",
+        ),
+        Index(
+            "ix_document_chunks_chunk_metadata_gin",
+            "chunk_metadata",
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -49,10 +65,6 @@ class DocumentChunk(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     search_vector: Mapped[Any] = mapped_column(
         TSVECTOR, Computed("to_tsvector('english', text)", persisted=True)
-    )
-    embedding: Mapped[list[float] | None] = mapped_column(
-        Vector(EMBEDDING_DIMENSIONS),
-        nullable=True,
     )
     token_count: Mapped[int | None] = mapped_column(Integer)
     chunk_metadata: Mapped[dict[str, Any]] = mapped_column(

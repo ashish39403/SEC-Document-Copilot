@@ -71,6 +71,15 @@ export function classifyChatError(error: Error): ClassifiedChatError {
     }
   }
 
+  if (messageIncludesAny(text, ['too many search steps', 'search-step limit', 'usage limit'])) {
+    return {
+      kind: 'retrieval',
+      title: 'Research reached its search limit',
+      message: 'Try asking about one company and one topic at a time, then retry.',
+      showLoginLink: false,
+    }
+  }
+
   if (messageIncludesAny(text, ['assistant run failed', 'retrieval', 'search'])) {
     return {
       kind: 'retrieval',

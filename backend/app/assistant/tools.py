@@ -21,7 +21,12 @@ from app.database.documents import (
 )
 from app.database.models import DocumentChunk, SourceDocument
 from app.database.session import get_session
-from app.retrieval.types import RetrievedPassage, SearchFilters, format_passages_for_agent
+from app.retrieval.types import (
+    RetrievedPassage,
+    SearchFilters,
+    format_passages_for_agent,
+)
+from app.retrieval.query_scope import infer_query_scope
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +78,9 @@ def _search_sync(
     return deps.retriever.search(query, filters=filters)
 
 
-def _read_chunk_sync(deps: DocumentAgentDeps, chunk_id: UUID) -> RetrievedPassage | None:
+def _read_chunk_sync(
+    deps: DocumentAgentDeps, chunk_id: UUID
+) -> RetrievedPassage | None:
     with get_session() as session:
         result = get_chunk_with_document(session, chunk_id)
         if result is None:
@@ -154,9 +161,7 @@ async def _run_tool(
         summary = "1 result"
         result_count = 1
     elapsed = time.perf_counter() - started
-    report_progress(
-        f"tool {name} done ({summary}) in {elapsed:.2f}s"
-    )
+    report_progress(f"tool {name} done ({summary}) in {elapsed:.2f}s")
     logger.info(
         "rag tool completed thread_id=%s tool=%s result_count=%d elapsed_seconds=%.2f",
         deps.thread_id,
@@ -175,12 +180,18 @@ async def search_filings(
     fiscal_years: str | None = None,
 ) -> str:
     """Search SEC filings with hybrid retrieval. Optional filters: ticker, form, fiscal_years (comma-separated)."""
+    requested_scope = infer_query_scope(ctx.deps.user_query)
+    effective_ticker = requested_scope.ticker or ticker
+    effective_years = requested_scope.fiscal_years or _parse_fiscal_years(fiscal_years)
+    effective_years_text = (
+        ",".join(str(year) for year in effective_years) if effective_years else None
+    )
     filter_bits = [
         bit
         for bit in (
-            f"ticker={ticker}" if ticker else None,
+            f"ticker={effective_ticker}" if effective_ticker else None,
             f"form={form}" if form else None,
-            f"fiscal_years={fiscal_years}" if fiscal_years else None,
+            f"fiscal_years={effective_years_text}" if effective_years_text else None,
         )
         if bit
     ]
@@ -192,9 +203,9 @@ async def search_filings(
         _search_sync,
         ctx.deps,
         query,
-        ticker=ticker,
+        ticker=effective_ticker,
         form=form,
-        fiscal_years=fiscal_years,
+        fiscal_years=effective_years_text,
     )
     ctx.deps.registry.register_many(passages)
     return format_passages_for_agent(passages)

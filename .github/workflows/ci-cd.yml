@@ -190,7 +190,21 @@ jobs:
           IMAGE_TAG: ${{ needs.publish.outputs.image_tag }}
         run: |
           ssh -p "$EC2_SSH_PORT" "$EC2_USER@$EC2_HOST" \
-            "cd /opt/docs-copilot && \
-             IMAGE_NAMESPACE='$IMAGE_NAMESPACE' IMAGE_TAG='$IMAGE_TAG' docker compose -f docker-compose.prod.yml pull && \
-             IMAGE_NAMESPACE='$IMAGE_NAMESPACE' IMAGE_TAG='$IMAGE_TAG' docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head && \
-             IMAGE_NAMESPACE='$IMAGE_NAMESPACE' IMAGE_TAG='$IMAGE_TAG' docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 120 --remove-orphans"
+            "IMAGE_NAMESPACE='$IMAGE_NAMESPACE' IMAGE_TAG='$IMAGE_TAG' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/docs-copilot
+
+          docker compose -f docker-compose.prod.yml pull
+          docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head
+
+          for container in docs-copilot-backend docs-copilot-frontend; do
+            if docker inspect "$container" >/dev/null 2>&1; then
+              compose_project="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")"
+              if [ "$compose_project" != "docs-copilot" ]; then
+                docker rm -f "$container"
+              fi
+            fi
+          done
+
+          docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 120 --remove-orphans
+          REMOTE

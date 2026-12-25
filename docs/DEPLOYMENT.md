@@ -5,7 +5,7 @@ The GitHub Actions workflow is `.github/workflows/ci-cd.yml`.
 ## Pipeline behavior
 
 - Pull requests to `main` run backend Ruff, frontend ESLint and Vite build, and build both Docker images without publishing them.
-- Pushes to `main` publish backend and frontend images to GHCR with the commit SHA and `latest` tags.
+- Pushes to `main` publish backend and frontend images to Docker Hub with the commit SHA and `latest` tags.
 - EC2 deployment runs only when the repository variable `ENABLE_EC2_DEPLOY` is `true`.
 - Deployment copies the production Compose file, pulls the tagged images, runs `alembic upgrade head`, then starts and health-checks both services.
 
@@ -16,6 +16,7 @@ Add this repository variable:
 | Variable | Value |
 | --- | --- |
 | `VITE_API_BASE_URL` | Public backend URL the browser can reach, such as `http://EC2_PUBLIC_IP:8000` |
+| `DOCKERHUB_USERNAME` | Docker Hub username, for example `ashish731` |
 | `ENABLE_EC2_DEPLOY` | Leave unset or `false` until EC2 and all deployment secrets are ready; then set to `true` |
 
 Add these repository secrets before enabling deployment:
@@ -27,10 +28,9 @@ Add these repository secrets before enabling deployment:
 | `EC2_SSH_PRIVATE_KEY` | Private key for that EC2 user |
 | `EC2_KNOWN_HOSTS` | Verified SSH host key line for EC2 |
 | `EC2_SSH_PORT` | SSH port; optional, defaults to `22` |
-| `GHCR_USERNAME` | GitHub username used for GHCR login on EC2 |
-| `GHCR_PULL_TOKEN` | GitHub token with `read:packages` permission |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with read and write permissions |
 
-The workflow's `GITHUB_TOKEN` publishes images. EC2 uses `GHCR_PULL_TOKEN` to pull private packages.
+The workflow uses `DOCKERHUB_TOKEN` to publish images and EC2 uses the same token to pull them.
 
 ## EC2 preparation
 

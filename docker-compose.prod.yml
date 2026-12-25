@@ -1,6 +1,6 @@
 services:
   backend:
-    image: "${IMAGE_BASE:?Set IMAGE_BASE}-backend:${IMAGE_TAG:?Set IMAGE_TAG}"
+    image: "docker.io/${IMAGE_NAMESPACE:?Set IMAGE_NAMESPACE}/docs-copilot-backend:${IMAGE_TAG:?Set IMAGE_TAG}"
     container_name: docs-copilot-backend
     restart: unless-stopped
     env_file:
@@ -19,7 +19,7 @@ services:
       retries: 3
 
   frontend:
-    image: "${IMAGE_BASE:?Set IMAGE_BASE}-frontend:${IMAGE_TAG:?Set IMAGE_TAG}"
+    image: "docker.io/${IMAGE_NAMESPACE:?Set IMAGE_NAMESPACE}/docs-copilot-frontend:${IMAGE_TAG:?Set IMAGE_TAG}"
     container_name: docs-copilot-frontend
     restart: unless-stopped
     ports:

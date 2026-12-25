@@ -87,7 +87,7 @@ jobs:
     needs: quality
     runs-on: ubuntu-latest
     outputs:
-      image_namespace: ${{ vars.DOCKERHUB_USERNAME }}
+      image_namespace: ${{ steps.image.outputs.namespace }}
       image_tag: ${{ github.sha }}
     steps:
       - name: Check out repository
@@ -96,10 +96,23 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Normalize Docker Hub username
+        id: image
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        shell: bash
+        run: |
+          namespace="$(printf '%s' "$DOCKERHUB_USERNAME" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$namespace" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+            echo "DOCKERHUB_USERNAME must be a valid Docker Hub namespace."
+            exit 1
+          fi
+          printf 'namespace=%s\n' "$namespace" >> "$GITHUB_OUTPUT"
+
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ steps.image.outputs.namespace }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Publish backend image
@@ -109,8 +122,8 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/docs-copilot-backend:${{ github.sha }}
-            ${{ vars.DOCKERHUB_USERNAME }}/docs-copilot-backend:latest
+            ${{ steps.image.outputs.namespace }}/docs-copilot-backend:${{ github.sha }}
+            ${{ steps.image.outputs.namespace }}/docs-copilot-backend:latest
 
       - name: Publish frontend image
         uses: docker/build-push-action@v6
@@ -119,8 +132,8 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/docs-copilot-frontend:${{ github.sha }}
-            ${{ vars.DOCKERHUB_USERNAME }}/docs-copilot-frontend:latest
+            ${{ steps.image.outputs.namespace }}/docs-copilot-frontend:${{ github.sha }}
+            ${{ steps.image.outputs.namespace }}/docs-copilot-frontend:latest
           build-args: |
             VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL || 'http://localhost:8000' }}
 
